@@ -1,0 +1,840 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geotechnical Foundation Recommendation Engine & Plugin</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#075985',
+                            900: '#0c4a6e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        @media print {
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- Top Navigation / Header Bar -->
+    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="p-2 bg-brand-500 rounded-lg text-white">
+                    <i class="fa-solid font-bold fa-layer-group text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold leading-tight">GeoDesign Pro</h1>
+                    <p class="text-xs text-slate-400">IS 1498 Classification, IS 6403 Bearing Capacity &amp; IS 8009 Consolidation Plugin</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2 no-print">
+                <button onclick="resetDefaults()" class="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-md transition flex items-center border border-slate-700">
+                    <i class="fa-solid fa-rotate-left mr-1.5 text-brand-500"></i> Reset Defaults
+                </button>
+                <button onclick="window.print()" class="px-3 py-1.5 text-xs font-medium bg-brand-600 hover:bg-brand-500 text-white rounded-md transition flex items-center shadow-sm">
+                    <i class="fa-solid fa-file-pdf mr-1.5"></i> Export Report
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
+
+        <!-- LEFT PANEL: Interactive Inputs (7 Columns) -->
+        <section class="w-full space-y-6">
+
+            <!-- SECTION 1: Automated IS 1498 Soil Classification -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-filter text-brand-500 text-lg"></i>
+                        <h2 class="font-semibold text-slate-900">1. Index Properties &amp; IS 1498 Soil Classification</h2>
+                    </div>
+                    <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-mono">IS: 1498-1970</span>
+                </div>
+
+                <!-- Auto-Classified Output Banner -->
+                <div class="mb-4 p-3.5 rounded-lg bg-brand-50 border border-brand-200 flex items-center justify-between">
+                    <div>
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-brand-700 block">Auto-Classified Group Symbol &amp; Name</span>
+                        <div class="flex items-baseline space-x-2 mt-0.5">
+                            <span id="classifiedSymbol" class="text-xl font-bold font-mono text-brand-900">CI</span>
+                            <span id="classifiedName" class="text-sm font-medium text-slate-800">Clay of Intermediate Compressibility</span>
+                        </div>
+                        <span id="classificationReason" class="text-[11px] text-slate-600 block mt-1">Fines = 69.44% (&gt;50%), wL = 42.12%, Ip = 26.66% (Above A-Line: 16.15%)</span>
+                    </div>
+                    <div class="text-right font-mono text-xs bg-white px-3 py-2 rounded border border-brand-100">
+                        <div class="text-slate-500">Ip: <span id="ipDisplay" class="font-bold text-slate-800">26.66%</span></div>
+                        <div class="text-slate-500">A-Line: <span id="alineDisplay" class="font-bold text-slate-800">16.15%</span></div>
+                    </div>
+                </div>
+
+                <!-- Grain Size & Atterberg Inputs -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Gravel (&gt; 4.75 mm) %</label>
+                        <input type="number" step="0.01" id="pctGravel" value="0.00" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Sand (4.75mm–75μm) %</label>
+                        <input type="number" step="0.01" id="pctSand" value="30.56" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Fines (&lt; 75 μm) %</label>
+                        <input type="number" step="0.01" id="pctFines" value="69.44" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Liquid Limit, <span class="font-mono text-brand-600">wL</span> (%)</label>
+                        <input type="number" step="0.01" id="liquidLimit" value="42.12" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Plastic Limit, <span class="font-mono text-brand-600">wP</span> (%)</label>
+                        <input type="number" step="0.01" id="plasticLimit" value="15.46" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Coeff. Uniformity <span class="font-mono text-slate-400">Cu</span></label>
+                        <input type="number" step="0.01" id="coeffCu" value="0" placeholder="Optional" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Coeff. Curvature <span class="font-mono text-slate-400">Cc_grad</span></label>
+                        <input type="number" step="0.01" id="coeffCc" value="0" placeholder="Optional" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+                </div>
+                <p id="gradationWarning" class="hidden text-[11px] text-amber-600 font-medium mt-2">
+                    <i class="fa-solid fa-circle-info mr-1"></i> Note: Gravel + Sand + Fines currently does not sum to 100%.
+                </p>
+            </div>
+            
+            <!-- SECTION 2: Soil Shear & Lab Test Parameters -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-vial text-brand-500 text-lg"></i>
+                        <h2 class="font-semibold text-slate-900">2. Soil Shear &amp; Density Parameters</h2>
+                    </div>
+                    <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-mono">IS: 6403 / Terzaghi</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Cohesion input -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">
+                            Cohesion, <span class="font-mono text-brand-600">c</span> 
+                            <span class="text-slate-400 font-normal">(kg/cm²)</span>
+                        </label>
+                        <div class="relative">
+                            <input type="number" step="0.001" id="cohesionKg" value="0.001" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                            <span id="cohesionKnDisplay" class="absolute right-3 top-2.5 text-xs text-slate-400 font-mono">0.10 kN/m²</span>
+                        </div>
+                    </div>
+
+                    <!-- Friction Angle input -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">
+                            Friction Angle, <span class="font-mono text-brand-600">ϕ</span> 
+                            <span class="text-slate-400 font-normal">(degrees)</span>
+                        </label>
+                        <input type="number" step="0.01" id="frictionAngle" value="9.15" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+
+                    <!-- Bulk Density input -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">
+                            Bulk Density, <span class="font-mono text-brand-600">γ</span> 
+                            <span class="text-slate-400 font-normal">(g/cc)</span>
+                        </label>
+                        <div class="relative">
+                            <input type="number" step="0.001" id="bulkDensityGcc" value="1.841" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                            <span id="bulkDensityKnDisplay" class="absolute right-3 top-2.5 text-xs text-slate-400 font-mono">18.06 kN/m³</span>
+                        </div>
+                    </div>
+
+                    <!-- Groundwater table depth -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Water Table Depth, <span class="font-mono text-brand-600">D_w</span> (m below ground level)</label>
+                        <input type="number" min="0" step="0.1" id="waterTableDepth" value="2.0" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                        <p class="text-[10px] text-slate-500 mt-1">Enter 0 if the water table is at ground level.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 3: Building & Loading Inputs -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-building text-brand-500 text-lg"></i>
+                        <h2 class="font-semibold text-slate-900">3. Building Loads &amp; Foundation Geometry</h2>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Building Occupancy Type</label>
+                        <select id="buildingType" onchange="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-lg p-2.5 focus:ring-brand-500 focus:border-brand-500">
+                            <option value="Institutional" selected>Institutional / Admin Block</option>
+                            <option value="Residential">Residential Building</option>
+                            <option value="Commercial">Commercial Complex</option>
+                            <option value="Industrial">Heavy Industrial Structure</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Design Applied Load (ton/m²)</label>
+                        <input type="number" step="0.1" id="appliedLoadTon" value="12.0" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Foundation Depth, <span class="font-mono text-brand-600">Df</span> (m)</label>
+                        <input type="number" step="0.1" id="depthDf" value="1.5" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Initial Footing Width, <span class="font-mono text-brand-600">B</span> (m)</label>
+                        <input type="number" step="0.1" id="widthB" value="2.0" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Footing Length, <span class="font-mono text-brand-600">L</span> (m)</label>
+                        <input type="number" step="0.1" id="lengthL" value="2.0" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Factor of Safety (FOS)</label>
+                        <input type="number" step="0.1" id="fos" value="3.0" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 4: Oedometer Consolidation Parameters (IS 8009 Part 1) -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-compress-arrows-alt text-brand-500 text-lg"></i>
+                        <h2 class="font-semibold text-slate-900">4. Consolidation Test &amp; Settlement Parameters</h2>
+                    </div>
+                    <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-mono">IS: 8009 (Part 1)</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+                    <!-- Compression Index Cc -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">
+                            Compression Index, <span class="font-mono text-brand-600">Cc</span>
+                        </label>
+                        <input type="number" step="0.001" id="compIndexCc" value="0.158" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+
+                    <!-- Coeff of Compressibility av -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">
+                            Coeff. Compressibility, <span class="font-mono text-brand-600">av</span> <span class="text-slate-400 font-normal">(cm²/kg)</span>
+                        </label>
+                        <input type="number" step="0.0001" id="coeffAv" value="0.0086" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+
+                    <!-- Coeff of Volume Compressibility mv -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">
+                            Vol. Compressibility, <span class="font-mono text-brand-600">mv</span> <span class="text-slate-400 font-normal">(cm²/kg)</span>
+                        </label>
+                        <input type="number" step="0.0001" id="coeffMv" value="0.0117" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                    <!-- Layer Thickness H (Newly Added) -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">
+                            Layer Thickness, <span class="font-mono text-brand-600">H</span> (m)
+                        </label>
+                        <input type="number" step="0.1" id="layerThicknessH" value="4.0" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+
+                    <!-- Initial Void Ratio e0 -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">
+                            Initial Void Ratio, <span class="font-mono text-brand-600">e0</span>
+                        </label>
+                        <input type="number" step="0.001" id="initialVoidRatio" value="0.685" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+
+                    <!-- Settlement Method Selector -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Consolidation Method</label>
+                        <select id="settlementMethod" onchange="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm rounded-lg p-2.5 focus:ring-brand-500 focus:border-brand-500">
+                            <option value="cc" selected>Cc &amp; e0 Log Method</option>
+                            <option value="mv">mv Direct Method</option>
+                        </select>
+                    </div>
+
+                    <!-- Allowable Settlement Limit -->
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Allowable Settlement (mm)</label>
+                        <input type="number" step="1" id="allowableSettlement" value="50" oninput="calculateAll()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-mono focus:ring-brand-500 focus:border-brand-500">
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- RESULTS PANEL: Plugin Results, Verdict & Recommendation Engine -->
+        <section class="w-full space-y-6">
+
+            <!-- Primary Verdict Card -->
+            <div id="verdictCard" class="bg-amber-50 border-2 border-amber-300 rounded-xl p-5 shadow-sm transition-all duration-300">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <span id="verdictBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900 mb-2">
+                            <i class="fa-solid fa-triangle-exclamation mr-1.5"></i> CAPACITY WARNING
+                        </span>
+                        <h3 id="recommendationTitle" class="text-lg font-bold text-slate-900">Shallow Isolated Footing Unsafe</h3>
+                    </div>
+                    <div id="statusIcon" class="w-10 h-10 rounded-full bg-amber-200 text-amber-800 flex items-center justify-center text-xl font-bold">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                    </div>
+                </div>
+
+                <p id="recommendationBody" class="mt-3 text-xs text-slate-700 leading-relaxed">
+                    The safe bearing capacity under natural moisture conditions is lower than the applied building load.
+                </p>
+
+                <!-- Action Button for Auto-Sizing -->
+                <div class="mt-4 pt-3 border-t border-amber-200/60 flex items-center justify-between no-print">
+                    <span class="text-xs text-slate-600 font-medium">Auto-Calculate Minimum Footing Size:</span>
+                    <button onclick="autoSizeFooting()" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium rounded-lg shadow transition flex items-center">
+                        <i class="fa-solid fa-wand-magic-sparkles mr-1.5 text-amber-400"></i> Auto-Size B
+                    </button>
+                </div>
+            </div>
+
+            <!-- Key Geotechnical Metrics Dashboard -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-2">Geotechnical Engineering Metrics</h3>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <!-- Safe Bearing Capacity -->
+                    <div class="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                        <span class="text-[11px] text-slate-500 block">Safe Bearing Capacity (SBC)</span>
+                        <div class="flex items-baseline space-x-1 mt-1">
+                            <span id="sbcValue" class="text-xl font-bold font-mono text-slate-900">45.2</span>
+                            <span class="text-xs text-slate-500 font-mono">kN/m²</span>
+                        </div>
+                        <span id="sbcTonValue" class="text-[10px] text-slate-400 block font-mono mt-0.5">(4.61 ton/m²)</span>
+                    </div>
+
+                    <!-- Applied Pressure -->
+                    <div class="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                        <span class="text-[11px] text-slate-500 block">Applied Pressure (q)</span>
+                        <div class="flex items-baseline space-x-1 mt-1">
+                            <span id="appliedPressureValue" class="text-xl font-bold font-mono text-slate-900">117.7</span>
+                            <span class="text-xs text-slate-500 font-mono">kN/m²</span>
+                        </div>
+                        <span id="appliedPressureTonValue" class="text-[10px] text-slate-400 block font-mono mt-0.5">(12.00 ton/m²)</span>
+                    </div>
+
+                    <!-- Primary Consolidation Settlement -->
+                    <div class="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                        <span class="text-[11px] text-slate-500 block">Consolidation Settlement (Sc)</span>
+                        <div class="flex items-baseline space-x-1 mt-1">
+                            <span id="settlementValue" class="text-xl font-bold font-mono text-slate-900">42.5</span>
+                            <span class="text-xs text-slate-500 font-mono">mm</span>
+                        </div>
+                        <span id="settlementStatus" class="text-[10px] text-emerald-600 font-semibold block mt-0.5">Within 50mm limit</span>
+                    </div>
+
+                    <!-- Minimum Required Footing Width -->
+                    <div class="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                        <span class="text-[11px] text-slate-500 block">Min. Required Width (B_req)</span>
+                        <div class="flex items-baseline space-x-1 mt-1">
+                            <span id="bReqValue" class="text-xl font-bold font-mono text-brand-600">3.23</span>
+                            <span class="text-xs text-slate-500 font-mono">meters</span>
+                        </div>
+                        <span class="text-[10px] text-slate-400 block mt-0.5">For Square Footing</span>
+                    </div>
+                </div>
+
+                <!-- Consolidation Breakdown & Bearing Factors -->
+                <div class="pt-2 border-t border-slate-100 space-y-2">
+                    <div class="flex justify-between items-center text-xs bg-slate-50 p-2 rounded border border-slate-100">
+                        <span class="text-slate-600 font-medium">Sc by <span class="font-mono">Cc</span> vs. Sc by <span class="font-mono">mv</span> (<span id="hDisplayVal">H = 4.0m</span>):</span>
+                        <span id="scComparisonDisplay" class="font-mono font-bold text-slate-800">42.5 mm | 38.2 mm</span>
+                    </div>
+
+                    <div class="flex justify-between items-center text-xs bg-slate-50 p-2 rounded border border-slate-100">
+                        <span class="text-slate-600 font-medium">Empirical Check, <span class="font-mono">Cc = 0.009(wL - 10)</span>:</span>
+                        <span id="ccEmpirical" class="font-mono font-bold text-slate-800">0.289</span>
+                    </div>
+
+                    <details class="group">
+                        <summary class="flex justify-between items-center text-xs font-semibold text-slate-600 cursor-pointer py-1">
+                            <span>Bearing Capacity Factors (IS 6403 / Terzaghi)</span>
+                            <span class="transition group-open:rotate-180">
+                                <i class="fa-solid fa-chevron-down"></i>
+                            </span>
+                        </summary>
+                        <div class="pt-3 grid grid-cols-3 gap-2 font-mono text-xs">
+                            <div class="p-2 bg-slate-100 rounded text-center">
+                                <span class="text-[10px] text-slate-500 block">N_c</span>
+                                <span id="ncFactor" class="font-semibold text-slate-800">7.96</span>
+                            </div>
+                            <div class="p-2 bg-slate-100 rounded text-center">
+                                <span class="text-[10px] text-slate-500 block">N_q</span>
+                                <span id="nqFactor" class="font-semibold text-slate-800">2.28</span>
+                            </div>
+                            <div class="p-2 bg-slate-100 rounded text-center">
+                                <span class="text-[10px] text-slate-500 block">N_gamma</span>
+                                <span id="ngammaFactor" class="font-semibold text-slate-800">1.05</span>
+                            </div>
+                        </div>
+                    </details>
+                </div>
+            </div>
+
+            <!-- Comparative Shallow Foundation Evaluation Table -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Shallow Foundation Type Comparison</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-slate-500">
+                                <th class="py-1.5 font-semibold">Foundation Type</th>
+                                <th class="py-1.5 font-semibold">Sizing / Criteria</th>
+                                <th class="py-1.5 font-semibold text-right">Suitability</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
+                            <tr>
+                                <td class="py-2 font-sans font-medium text-slate-800">Isolated Footing</td>
+                                <td id="isoCriteria" class="py-2 text-slate-600">B_req = 3.23 m</td>
+                                <td id="isoStatus" class="py-2 text-right font-bold text-rose-600">Unsafe at B=2m</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 font-sans font-medium text-slate-800">Strip Footing</td>
+                                <td id="stripCriteria" class="py-2 text-slate-600">Continuous Wall Load</td>
+                                <td id="stripStatus" class="py-2 text-right font-bold text-amber-600">Moderate</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 font-sans font-medium text-slate-800">Strap Footing</td>
+                                <td id="strapCriteria" class="py-2 text-slate-600">Eccentric Column Tie</td>
+                                <td id="strapStatus" class="py-2 text-right font-bold text-amber-600">Moderate</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 font-sans font-medium text-slate-800">Raft / Mat</td>
+                                <td id="raftCriteria" class="py-2 text-slate-600">Full Footprint Slab</td>
+                                <td id="raftStatus" class="py-2 text-right font-bold text-emerald-600">Recommended</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-auto py-4">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
+            Geotechnical Plugin Engine • Automated IS 1498 Soil Classification, IS 6403 Bearing Capacity &amp; IS 8009 Consolidation Design System
+        </div>
+    </footer>
+
+    <!-- Geotechnical Calculation JavaScript Logic -->
+    <script>
+        // Automated IS 1498:1970 Soil Classification Function
+        function classifySoilIS1498(gravel, sand, fines, wL, wP, Cu, Cc) {
+            const Ip = Math.max(0, wL - wP);
+            const aLine = 0.73 * (wL - 20);
+            const isAboveALine = Ip >= aLine;
+
+            function getFineSymbol(wL, Ip, aLine) {
+                if (wL < 35) {
+                    if (Ip >= 4 && Ip <= 7 && Ip >= aLine) return { sym: "CL-ML", name: "Silty Clay of Low Plasticity" };
+                    return Ip >= aLine 
+                        ? { sym: "CL", name: "Clay of Low Compressibility" }
+                        : { sym: "ML", name: "Silt of Low Compressibility" };
+                } else if (wL <= 50) {
+                    return Ip >= aLine 
+                        ? { sym: "CI", name: "Clay of Intermediate Compressibility" }
+                        : { sym: "MI", name: "Silt of Intermediate Compressibility" };
+                } else {
+                    return Ip >= aLine 
+                        ? { sym: "CH", name: "Clay of High Compressibility" }
+                        : { sym: "MH", name: "Silt of High Compressibility" };
+                }
+            }
+
+            const fineInfo = getFineSymbol(wL, Ip, aLine);
+            let symbol = "";
+            let name = "";
+            let reason = "";
+
+            // Case 1: Borderline Coarse/Fine Soil (Fines between 45% and 55%)
+            if (fines >= 45 && fines <= 55) {
+                const coarsePrefix = gravel > sand ? "G" : "S";
+                const coarseWord = gravel > sand ? "Gravel" : "Sand";
+                const fineModifier = isAboveALine ? "C" : "M";
+                const modifierWord = isAboveALine ? "Clayey" : "Silty";
+                symbol = `${coarsePrefix}${fineModifier}-${fineInfo.sym}`;
+                name = `Borderline ${modifierWord} ${coarseWord} / ${fineInfo.name}`;
+                reason = `Borderline Fines = ${fines.toFixed(2)}% (~50%), wL = ${wL.toFixed(2)}%, Ip = ${Ip.toFixed(2)}%`;
+            }
+            // Case 2: Fine-Grained Soil (Fines > 50%)
+            else if (fines > 50) {
+                symbol = fineInfo.sym;
+                name = fineInfo.name;
+                const pos = isAboveALine ? "Above A-Line" : "Below A-Line";
+                reason = `Fines = ${fines.toFixed(2)}% (>50%), wL = ${wL.toFixed(2)}%, Ip = ${Ip.toFixed(2)}% (${pos}: ${aLine.toFixed(2)}%)`;
+            }
+            // Case 3: Coarse-Grained Soil (Fines < 50%)
+            else {
+                const isGravel = gravel > sand;
+                const prefix = isGravel ? "G" : "S";
+                const soilWord = isGravel ? "Gravel" : "Sand";
+
+                if (fines < 5) {
+                    const wellGraded = isGravel 
+                        ? (Cu > 4 && Cc >= 1 && Cc <= 3)
+                        : (Cu > 6 && Cc >= 1 && Cc <= 3);
+                    const gradSym = wellGraded ? "W" : "P";
+                    const gradWord = wellGraded ? "Well-Graded" : "Poorly Graded";
+                    symbol = `${prefix}${gradSym}`;
+                    name = `${gradWord} ${soilWord}`;
+                    reason = `Fines = ${fines.toFixed(2)}% (<5%), Cu = ${Cu}, Cc_grad = ${Cc}`;
+                } else if (fines > 12) {
+                    const modSym = isAboveALine ? "C" : "M";
+                    const modWord = isAboveALine ? "Clayey" : "Silty";
+                    symbol = `${prefix}${modSym}`;
+                    name = `${modWord} ${soilWord}`;
+                    reason = `Fines = ${fines.toFixed(2)}% (>12%), wL = ${wL.toFixed(2)}%, Ip = ${Ip.toFixed(2)}%`;
+                } else {
+                    const wellGraded = isGravel ? (Cu > 4 && Cc >= 1 && Cc <= 3) : (Cu > 6 && Cc >= 1 && Cc <= 3);
+                    const gradSym = wellGraded ? "W" : "P";
+                    const modSym = isAboveALine ? "C" : "M";
+                    symbol = `${prefix}${gradSym}-${prefix}${modSym}`;
+                    name = `${wellGraded ? "Well-Graded" : "Poorly Graded"} ${soilWord} with ${isAboveALine ? "Clay" : "Silt"}`;
+                    reason = `Fines = ${fines.toFixed(2)}% (5–12% Dual Zone), Ip = ${Ip.toFixed(2)}%`;
+                }
+            }
+
+            return { symbol, name, reason, Ip, aLine };
+        }
+
+        // Primary Calculation Function
+        function calculateAll() {
+            // 1. Get Classification Inputs
+            const gravel = parseFloat(document.getElementById('pctGravel').value) || 0;
+            const sand = parseFloat(document.getElementById('pctSand').value) || 0;
+            const fines = parseFloat(document.getElementById('pctFines').value) || 0;
+            const wL = parseFloat(document.getElementById('liquidLimit').value) || 0;
+            const wP = parseFloat(document.getElementById('plasticLimit').value) || 0;
+            const Cu = parseFloat(document.getElementById('coeffCu').value) || 0;
+            const Cc_grad = parseFloat(document.getElementById('coeffCc').value) || 0;
+
+            // Validate total percentage
+            const totalPct = gravel + sand + fines;
+            const warningEl = document.getElementById('gradationWarning');
+            if (Math.abs(totalPct - 100) > 0.5) {
+                warningEl.classList.remove('hidden');
+            } else {
+                warningEl.classList.add('hidden');
+            }
+
+            // Classify Soil via IS 1498
+            const classification = classifySoilIS1498(gravel, sand, fines, wL, wP, Cu, Cc_grad);
+            const soilClass = classification.symbol;
+
+            document.getElementById('classifiedSymbol').innerText = classification.symbol;
+            document.getElementById('classifiedName').innerText = classification.name;
+            document.getElementById('classificationReason').innerText = classification.reason;
+            document.getElementById('ipDisplay').innerText = classification.Ip.toFixed(2) + '%';
+            document.getElementById('alineDisplay').innerText = classification.aLine.toFixed(2) + '%';
+
+            // Empirical Compression Index Cc = 0.009 * (wL - 10)
+            const ccEmp = Math.max(0, 0.009 * (wL - 10));
+            document.getElementById('ccEmpirical').innerText = ccEmp.toFixed(3);
+
+            // 2. Get Shear & Geometry Inputs
+            const cohesionKg = parseFloat(document.getElementById('cohesionKg').value) || 0;
+            const phiDeg = parseFloat(document.getElementById('frictionAngle').value) || 0;
+            const bulkDensityGcc = parseFloat(document.getElementById('bulkDensityGcc').value) || 0;
+            // Read groundwater depth (m below ground level). Zero is valid: water table at ground level.
+            const waterTableInput = parseFloat(document.getElementById('waterTableDepth').value);
+            const waterTableDepth = Number.isFinite(waterTableInput) ? Math.max(0, waterTableInput) : 2.0;
+            
+            const appliedLoadTon = parseFloat(document.getElementById('appliedLoadTon').value) || 0;
+            const Df = parseFloat(document.getElementById('depthDf').value) || 0;
+            const B = parseFloat(document.getElementById('widthB').value) || 0;
+            const L = parseFloat(document.getElementById('lengthL').value) || 0;
+            const fos = parseFloat(document.getElementById('fos').value) || 3.0;
+
+            // 3. Get Consolidation Inputs (including newly added H)
+            const Cc_lab = parseFloat(document.getElementById('compIndexCc').value) || 0.158;
+            const av_lab = parseFloat(document.getElementById('coeffAv').value) || 0.0086;
+            const mv_lab = parseFloat(document.getElementById('coeffMv').value) || 0.0117; // cm²/kg
+            const e0 = parseFloat(document.getElementById('initialVoidRatio').value) || 0.685;
+            const settlementMethod = document.getElementById('settlementMethod').value;
+            const allowableSettlement = parseFloat(document.getElementById('allowableSettlement').value) || 50;
+            
+            const H_m = parseFloat(document.getElementById('layerThicknessH').value) || 4.0; // Fallback to 4m if empty
+
+            // Update Dynamic H Label in Results
+            document.getElementById('hDisplayVal').innerText = `H = ${H_m.toFixed(1)}m`;
+
+            // 4. Unit conversions and groundwater correction
+            const cohesionKn = cohesionKg * 98.0665;
+            const gammaBulkKn = bulkDensityGcc * 9.81;
+            const gammaWater = 9.81;
+            // Approximation: the entered bulk unit weight is treated as saturated
+            // below the water table; submerged unit weight is gamma_sat - gamma_w.
+            // For final design, enter/derive measured saturated unit weight.
+            const gammaSubKn = Math.max(0.1, gammaBulkKn - gammaWater);
+            const appliedPressureKn = appliedLoadTon * 9.80665;
+
+            document.getElementById('cohesionKnDisplay').innerText = cohesionKn.toFixed(2) + ' kN/m²';
+            document.getElementById('bulkDensityKnDisplay').innerText = gammaBulkKn.toFixed(2) + ' kN/m³';
+
+            // Effective surcharge at footing base, accounting for water table depth
+            const dryDepthAtBase = Math.min(Df, waterTableDepth);
+            const submergedDepthAtBase = Math.max(0, Df - waterTableDepth);
+            const surcharge_q = (gammaBulkKn * dryDepthAtBase) + (gammaSubKn * submergedDepthAtBase);
+
+            // Average unit weight for the N-gamma term over depth B below footing base.
+            let gammaForNgamma = gammaBulkKn;
+            if (waterTableDepth <= Df) {
+                gammaForNgamma = gammaSubKn;
+            } else if (waterTableDepth < Df + B) {
+                const dryThickness = waterTableDepth - Df;
+                gammaForNgamma = (gammaBulkKn * dryThickness + gammaSubKn * (B - dryThickness)) / B;
+            }
+
+            // 5. Bearing capacity factors from shear strength (c and phi)
+            const phiRad = (phiDeg * Math.PI) / 180;
+            let Nq = 0, Nc = 0, Ngamma = 0;
+
+            if (phiDeg === 0) {
+                Nc = 5.7;
+                Nq = 1.0;
+                Ngamma = 0;
+            } else {
+                Nq = Math.exp(Math.PI * Math.tan(phiRad)) * Math.pow(Math.tan((45 + phiDeg / 2) * Math.PI / 180), 2);
+                Nc = (Nq - 1) / Math.tan(phiRad);
+                Ngamma = 2 * (Nq + 1) * Math.tan(phiRad);
+            }
+
+            document.getElementById('ncFactor').innerText = Nc.toFixed(2);
+            document.getElementById('nqFactor').innerText = Nq.toFixed(2);
+            document.getElementById('ngammaFactor').innerText = Ngamma.toFixed(2);
+
+            // 6. Ultimate and safe bearing capacity: c, phi, density, Df and water table all contribute.
+            const cohesionTerm = cohesionKn * Nc;
+            const surchargeTerm = surcharge_q * Nq;
+            const unitWeightTerm = 0.5 * gammaForNgamma * B * Ngamma;
+            const qu = cohesionTerm + surchargeTerm + unitWeightTerm;
+            const qnu = qu - surcharge_q;
+            const sbcKn = (qnu / fos) + surcharge_q;
+            const sbcTon = sbcKn / 9.80665;
+
+            document.getElementById('sbcValue').innerText = sbcKn.toFixed(1);
+            document.getElementById('sbcTonValue').innerText = '(' + sbcTon.toFixed(2) + ' ton/m²)';
+
+            document.getElementById('appliedPressureValue').innerText = appliedPressureKn.toFixed(1);
+            document.getElementById('appliedPressureTonValue').innerText = '(' + appliedLoadTon.toFixed(2) + ' ton/m²)';
+
+            // 7. Primary Consolidation Settlement Calculation (IS 8009 Part 1)
+            // Significant compressible depth H is now pulled from user input above
+            const H_mm = H_m * 1000;
+            // Effective overburden pressure at center of compressible layer (Df + H/2)
+            const centerDepth = Df + H_m / 2.0;
+            const dryDepthToCenter = Math.min(centerDepth, waterTableDepth);
+            const submergedDepthToCenter = Math.max(0, centerDepth - waterTableDepth);
+            const sigma0_Kn = Math.max(10, (gammaBulkKn * dryDepthToCenter) + (gammaSubKn * submergedDepthToCenter));
+            // Average stress increase in layer using 2:1 stress distribution at depth H/2
+            const deltaSigma_Kn = (appliedPressureKn * B * L) / ((B + H_m / 2.0) * (L + H_m / 2.0));
+            const deltaSigma_KgCm2 = deltaSigma_Kn / 98.0665;
+
+            // Method A: Using Compression Index (Cc) and Initial Void Ratio (e0)
+            const Sc_cc_mm = (Cc_lab * H_mm / (1.0 + e0)) * Math.log10((sigma0_Kn + deltaSigma_Kn) / sigma0_Kn);
+
+            // Method B: Using Coefficient of Volume Compressibility (mv in cm²/kg)
+            const Sc_mv_mm = mv_lab * deltaSigma_KgCm2 * H_mm;
+
+            const settlement_mm = (settlementMethod === "cc") ? Sc_cc_mm : Sc_mv_mm;
+
+            document.getElementById('settlementValue').innerText = settlement_mm.toFixed(1);
+            document.getElementById('scComparisonDisplay').innerText = `${Sc_cc_mm.toFixed(1)} mm | ${Sc_mv_mm.toFixed(1)} mm`;
+
+            // 8. Preliminary footing sizing from applied load and calculated SBC
+            const totalLoadKn = appliedPressureKn * B * L;
+            const requiredArea = totalLoadKn / Math.max(1, sbcKn);
+            const bReq = Math.sqrt(requiredArea);
+            document.getElementById('bReqValue').innerText = bReq.toFixed(2);
+
+            // 9. Integrated recommendation: soil classification + shear strength +
+            // groundwater + bearing capacity + loading + consolidation settlement.
+            const verdictCard = document.getElementById('verdictCard');
+            const verdictBadge = document.getElementById('verdictBadge');
+            const recommendationTitle = document.getElementById('recommendationTitle');
+            const recommendationBody = document.getElementById('recommendationBody');
+            const statusIcon = document.getElementById('statusIcon');
+            const settlementStatus = document.getElementById('settlementStatus');
+
+            const isCapacitySafe = sbcKn >= appliedPressureKn;
+            const isSettlementSafe = settlement_mm <= allowableSettlement;
+            const isShearInputValid = cohesionKg >= 0 && phiDeg >= 0 && phiDeg < 45 && bulkDensityGcc > 0;
+            const isLoadValid = appliedPressureKn > 0 && B > 0 && L > 0 && Df >= 0 && fos > 0;
+            const isGradationValid = Math.abs(totalPct - 100) <= 0.5;
+            const isFoundationFeasible = isCapacitySafe && isSettlementSafe && isShearInputValid && isLoadValid && isGradationValid;
+
+            if (isSettlementSafe) {
+                settlementStatus.innerText = `Within ${allowableSettlement}mm limit`;
+                settlementStatus.className = "text-[10px] text-emerald-600 font-semibold block mt-0.5";
+            } else {
+                settlementStatus.innerText = `Exceeds ${allowableSettlement}mm limit!`;
+                settlementStatus.className = "text-[10px] text-rose-600 font-semibold block mt-0.5";
+            }
+
+            // Other foundation types need their own geometry and structural checks;
+            // this table is only a preliminary screening.
+            document.getElementById('isoCriteria').innerText = `B_req ≈ ${bReq.toFixed(2)} m`;
+            document.getElementById('stripCriteria').innerText = `Wall load; verify bearing and settlement`;
+            document.getElementById('strapCriteria').innerText = `Eccentric columns; verify moments and contact pressure`;
+            document.getElementById('raftCriteria').innerText = `Verify raft pressure and differential settlement`;
+            const setStatus = (id, value, color) => {
+                const el = document.getElementById(id);
+                el.innerText = value;
+                el.className = `py-2 text-right font-bold ${color}`;
+            };
+
+            if (!isShearInputValid || !isLoadValid || !isGradationValid) {
+                setStatus('isoStatus', 'Check input data', 'text-amber-600');
+                setStatus('stripStatus', 'Not evaluated', 'text-slate-500');
+                setStatus('strapStatus', 'Not evaluated', 'text-slate-500');
+                setStatus('raftStatus', 'Not evaluated', 'text-slate-500');
+                verdictCard.className = "bg-amber-50 border-2 border-amber-300 rounded-xl p-5 shadow-sm transition-all duration-300";
+                verdictBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-200 text-amber-900 mb-2";
+                verdictBadge.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> INPUT CHECK REQUIRED';
+                statusIcon.className = "w-10 h-10 rounded-full bg-amber-200 text-amber-800 flex items-center justify-center text-xl font-bold";
+                statusIcon.innerHTML = '<i class="fa-solid fa-exclamation"></i>';
+                recommendationTitle.innerText = "Complete or correct the input data";
+                recommendationBody.innerText = `The screening uses soil class ${soilClass}, c = ${cohesionKn.toFixed(2)} kN/m², φ = ${phiDeg.toFixed(2)}°, unit weight = ${gammaBulkKn.toFixed(2)} kN/m³, water-table depth = ${waterTableDepth.toFixed(2)} m, SBC = ${sbcKn.toFixed(1)} kN/m² and settlement = ${settlement_mm.toFixed(1)} mm. Check that gravel + sand + fines total 100%, c is non-negative, 0 ≤ φ < 45°, and density, load, geometry and FOS are valid.`;
+            } else if (isFoundationFeasible) {
+                setStatus('isoStatus', 'Safe at entered B and L', 'text-emerald-600');
+                setStatus('stripStatus', 'Potentially feasible*', 'text-emerald-600');
+                setStatus('strapStatus', 'Potentially feasible*', 'text-emerald-600');
+                setStatus('raftStatus', 'Not indicated by screening', 'text-slate-500');
+                verdictCard.className = "bg-emerald-50 border-2 border-emerald-300 rounded-xl p-5 shadow-sm transition-all duration-300";
+                verdictBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-200 text-emerald-900 mb-2";
+                verdictBadge.innerHTML = '<i class="fa-solid fa-circle-check mr-1.5"></i> PRELIMINARY CHECK PASSED';
+                statusIcon.className = "w-10 h-10 rounded-full bg-emerald-200 text-emerald-800 flex items-center justify-center text-xl font-bold";
+                statusIcon.innerHTML = '<i class="fa-solid fa-check"></i>';
+                recommendationTitle.innerText = "Shallow Isolated Footing is a Candidate";
+                recommendationBody.innerText = `Soil classification: ${soilClass} (${classification.name}). Shear parameters c = ${cohesionKn.toFixed(2)} kN/m² and φ = ${phiDeg.toFixed(2)}° give a water-table-adjusted SBC of ${sbcKn.toFixed(1)} kN/m², greater than applied pressure ${appliedPressureKn.toFixed(1)} kN/m². Water table: ${waterTableDepth.toFixed(2)} m below ground level. Estimated consolidation settlement: ${settlement_mm.toFixed(1)} mm (allowable ${allowableSettlement} mm). Verify structural design, eccentricity, seasonal groundwater and applicable code factors before final adoption.`;
+            } else if (!isCapacitySafe && isSettlementSafe && bReq <= 4.0) {
+                setStatus('isoStatus', `Unsafe at B=${B} m`, 'text-rose-600');
+                setStatus('stripStatus', 'Recheck wall-load geometry', 'text-amber-600');
+                setStatus('strapStatus', 'Recheck eccentricity', 'text-amber-600');
+                setStatus('raftStatus', 'Candidate for further design', 'text-emerald-600');
+                verdictCard.className = "bg-blue-50 border-2 border-blue-300 rounded-xl p-5 shadow-sm transition-all duration-300";
+                verdictBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-200 text-blue-900 mb-2";
+                verdictBadge.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> BEARING CAPACITY NOT ADEQUATE';
+                statusIcon.className = "w-10 h-10 rounded-full bg-blue-200 text-blue-800 flex items-center justify-center text-xl font-bold";
+                statusIcon.innerHTML = '<i class="fa-solid fa-layer-group"></i>';
+                recommendationTitle.innerText = "Consider Increasing Footing Area or a Raft";
+                recommendationBody.innerText = `For ${soilClass} soil, c = ${cohesionKn.toFixed(2)} kN/m² and φ = ${phiDeg.toFixed(2)}° with groundwater correction give SBC = ${sbcKn.toFixed(1)} kN/m², below applied pressure ${appliedPressureKn.toFixed(1)} kN/m². Settlement (${settlement_mm.toFixed(1)} mm) is within its limit. Re-size the footing and separately verify strip/raft options; preliminary square width estimate is ${bReq.toFixed(2)} m.`;
+            } else {
+                setStatus('isoStatus', !isCapacitySafe ? 'Bearing unsafe' : 'Settlement unsafe', 'text-rose-600');
+                setStatus('stripStatus', 'Requires redesign', 'text-amber-600');
+                setStatus('strapStatus', 'Requires redesign', 'text-amber-600');
+                setStatus('raftStatus', 'Assess raft / deep option', 'text-emerald-600');
+                verdictCard.className = "bg-rose-50 border-2 border-rose-300 rounded-xl p-5 shadow-sm transition-all duration-300";
+                verdictBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-200 text-rose-900 mb-2";
+                verdictBadge.innerHTML = '<i class="fa-solid fa-ban mr-1.5"></i> SHALLOW FOOTING NOT VERIFIED';
+                statusIcon.className = "w-10 h-10 rounded-full bg-rose-200 text-rose-800 flex items-center justify-center text-xl font-bold";
+                statusIcon.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+                recommendationTitle.innerText = "Redesign or Investigate Alternative Foundations";
+                recommendationBody.innerText = `The integrated check for ${soilClass} soil fails ${!isCapacitySafe ? 'bearing capacity' : 'settlement'} (or both). c = ${cohesionKn.toFixed(2)} kN/m², φ = ${phiDeg.toFixed(2)}°, water-table depth = ${waterTableDepth.toFixed(2)} m, adjusted SBC = ${sbcKn.toFixed(1)} kN/m² versus applied pressure ${appliedPressureKn.toFixed(1)} kN/m², and settlement = ${settlement_mm.toFixed(1)} mm versus allowable ${allowableSettlement} mm. Investigate ground improvement, raft or deep foundations with project-specific analysis.`;
+            }
+
+        }
+
+        // Reset to standard initial defaults
+        function resetDefaults() {
+            document.getElementById('pctGravel').value = "0.00";
+            document.getElementById('pctSand').value = "30.56";
+            document.getElementById('pctFines').value = "69.44";
+            document.getElementById('liquidLimit').value = "42.12";
+            document.getElementById('plasticLimit').value = "15.46";
+            document.getElementById('coeffCu').value = "0";
+            document.getElementById('coeffCc').value = "0";
+
+            document.getElementById('cohesionKg').value = "0.001";
+            document.getElementById('frictionAngle').value = "9.15";
+            document.getElementById('bulkDensityGcc').value = "1.841";
+            document.getElementById('waterTableDepth').value = "2.0";
+
+            document.getElementById('compIndexCc').value = "0.158";
+            document.getElementById('coeffAv').value = "0.0086";
+            document.getElementById('coeffMv').value = "0.0117";
+            document.getElementById('layerThicknessH').value = "4.0";
+            document.getElementById('initialVoidRatio').value = "0.685";
+            document.getElementById('allowableSettlement').value = "50";
+
+            document.getElementById('widthB').value = "2.0";
+            document.getElementById('lengthL').value = "2.0";
+            document.getElementById('depthDf').value = "1.5";
+            calculateAll();
+        }
+
+        // Auto-Size button helper
+        function autoSizeFooting() {
+            const bReqText = document.getElementById('bReqValue').innerText;
+            const bReqVal = parseFloat(bReqText);
+            if (bReqVal && !isNaN(bReqVal)) {
+                document.getElementById('widthB').value = (Math.ceil(bReqVal * 10) / 10).toFixed(1);
+                document.getElementById('lengthL').value = (Math.ceil(bReqVal * 10) / 10).toFixed(1);
+                calculateAll();
+            }
+        }
+
+        window.onload = function() {
+            calculateAll();
+        };
+    </script>
+</body>
+</html>
+               
